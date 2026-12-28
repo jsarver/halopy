@@ -425,7 +425,7 @@ ui = [
 
 [package.metadata]
 requires-dist = [
-    { name = "nicegui", marker = "extra == 'ui'", specifier = ">=2" },
+    { name = "nicegui", marker = "extra == 'ui'", specifier = ">=3.16.0" },
     { name = "polars", specifier = ">=1.44.0" },
     { name = "pydantic-settings", specifier = ">=2.14.1" },
     { name = "requests", specifier = ">=2.34.2" },

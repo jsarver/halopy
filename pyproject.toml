@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ui = ["nicegui>=2"]
+ui = ["nicegui>=3.16.0"]
 
 [tool.setuptools.packages.find]
 include = ["halopy*"]
