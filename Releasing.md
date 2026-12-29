@@ -14,14 +14,22 @@ Don't touch the version in feature branches.
 ## Release workflow
 
 1. `git switch main; git pull`
-2. Preview: `uv version --bump minor --dry-run`
-3. Bump: `uv version --bump minor`
-4. Commit: `git commit -am "Release v$(uv version --short)"`
-5. Tag: `git tag -a "v$(uv version --short)" -m "v$(uv version --short)"`
-6. Push: `git push; git push --tags`
-7. GitHub → Releases → Draft new release → pick the tag → **Generate release notes** → Publish
+2. Confirm the tree is clean: `git status --short` should print nothing. (If it's not, the version bump
+   below won't be the only thing in the release commit.)
+3. Preview: `uv version --bump minor --dry-run`
+4. Bump: `uv version --bump minor`
+5. Capture the version once, then reuse it — don't call `uv version --short` again per command:
+   ```sh
+   VERSION=$(uv version --short)
+   git add pyproject.toml uv.lock
+   git commit -m "Release v$VERSION"
+   git tag -a "v$VERSION" -m "v$VERSION"
+   git push; git push --tags
+   ```
+6. GitHub → Releases → Draft new release → pick the tag → **Generate release notes** → Publish
 
-`uv version --bump` updates both `pyproject.toml` and `uv.lock`; make sure `uv.lock` is tracked so `-a` picks it up.
+`uv version --bump` updates both `pyproject.toml` and `uv.lock` — stage both explicitly rather than
+`git commit -am`, so the release commit can't accidentally pick up unrelated dirty files.
 
 ## Which bump?
 
