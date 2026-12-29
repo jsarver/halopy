@@ -5,15 +5,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 `halopy` is a Python client library for the Halo (HaloPSA/HaloITSM) REST API, plus a small local NiceGUI
-web UI (`ui/app.py`, the "Halo Toolkit") for browsing and bulk-editing records through that client.
+web UI (`halopy/ui.py`, the "Halo Toolkit") for browsing and bulk-editing records through that client.
 
 ## Environment & commands
 
 - Python >=3.12, managed with `uv`. Install deps: `uv sync`.
-- No test suite exists in this repo currently.
+- Tests: `uv run pytest`. `pytest` is a dev dependency (`[dependency-groups] dev`), not installed by default
+  extras.
 - Lint: `.ruff_cache/` is present but there's no `ruff.toml`/`[tool.ruff]` config — ruff runs on defaults if used.
-- Run the UI: `python ui/app.py --config <path-to-env-file> [--port 8080]` (requires the `ui` extra /
-  `nicegui` installed). The UI binds to `127.0.0.1` only, deliberately — it can write to Halo.
+- Run the UI: install the `ui` extra (`uv sync --extra ui`), then `halopy-ui --config <path-to-env-file>
+  [--port 8080]`, or `python -m halopy.ui --config ...` without the console script. The UI binds to
+  `127.0.0.1` only, deliberately — it can write to Halo.
 
 ### Credentials
 
@@ -49,12 +51,22 @@ the tag. Don't bump the version in feature branches.
    `request()` splits kwargs into path params vs. query params by consulting the `Endpoint`'s declared
    `path_params`/`query_params` (matched case-insensitively), and passes everything else straight through
    to `requests` (e.g. `json=`). Path param values that arrive as whole-number floats (a Halo API quirk)
-   are coerced to `int`.
+   are coerced to `int`. On a 429, it retries up to `MAX_RETRY_ATTEMPTS`, honoring `Retry-After` when Halo
+   sends one and falling back to exponential backoff otherwise; on exhaustion it still raises `HTTPError`
+   via `raise_for_status()` like any other failed call.
 
 4. **`halopy/api/core.py`** — cross-entity helpers that operate on `Endpoint`s/clients generically:
-   `list_record()` auto-paginates when an endpoint supports `page_no`/`page_size`/`pageinate`, looping
-   until the response's record count is satisfied; `_get_records()` locates the list-valued field in a
-   list response by inspection (Halo's list field name varies by entity).
+   `list_record()` auto-paginates when an endpoint supports `page_no`/`page_size`/`pageinate`. Passing an
+   explicit `page_no` fetches just that one page; omitting it (`page_no=None`, the default) loops through
+   every page until exhausted — easy to trigger by accident if a caller forwards `**kwargs` without
+   thinking about it, so always pass `page_no` explicitly unless you really want the whole table.
+   `_get_records()` locates the list-valued field in a list response by inspection (Halo's list field name
+   varies by entity). `list_record()` always returns a `list[dict]`: for the ~318/374 `RESOURCES` whose
+   `LIST` endpoint doesn't support all three paging params, Halo itself is inconsistent — usually a bare
+   array, occasionally a single dict for a singleton-style endpoint (e.g. a config/info object, not a
+   record list). A lone dict gets wrapped as a one-item list rather than run through `_get_records()`,
+   since blindly hunting for *any* list-valued field inside a singleton object risks grabbing an unrelated
+   nested array instead of treating the object itself as the one record.
 
 5. **`halopy/operations/*.py`** — hand-written, entity-specific helpers built on top of `api/core.py` and
    `api/paths.py` (`asset.py`, `agents.py`, `assettype.py`, `ticket.py`, `users.py`, `lookup.py`). This is
@@ -66,7 +78,7 @@ the tag. Don't bump the version in feature branches.
    object picker; if you add a hand-written entity class to `paths.py` without a `LIST`, it won't show up
    there (by design — the UI table needs something listable).
 
-### The UI (`ui/app.py`)
+### The UI (`halopy/ui.py`)
 
 A single-file NiceGUI app, generic over whatever's in `RESOURCES` — it has no per-entity logic. It
 introspects whatever record dicts come back from the API (via `is_simple`/`noisy_fields`) to decide table
@@ -74,7 +86,10 @@ columns and which look empty/noisy enough to hide by default. Key mutable config
 `START_OBJECT`/`START_PARAMS` (what loads on open), `FULL_DETAIL_FLAGS` (query flags to request full
 detail, matched against each entity's declared `GET.query_params`), `READ_ONLY`, `HIDE_BY_DEFAULT`,
 `BATCH_SIZE` (bulk-update chunk size). Edits go through `client.create(resource, json=[...])` — Halo's API
-uses `POST` as its update verb, not `PUT`/`PATCH`.
+uses `POST` as its update verb, not `PUT`/`PATCH`. `load()` merges `DEFAULT_LIST_PARAMS` (page_no=1,
+page_size, pageinate=True) under whatever params a caller passes, so switching the object dropdown or
+clearing the last filter chip can't accidentally fall into `list_record`'s fetch-everything loop — see #4
+above. Installed via the `ui` extra; the console script is `halopy-ui = halopy.ui:main`.
 
 ### Dependent-field convention
 
