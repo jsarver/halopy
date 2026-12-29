@@ -40,7 +40,7 @@ def list_record(client: HaloClient, object_name: type[any], pageinate: bool = Tr
                 page_no: int | None = None, **kwargs):
     if pageination_supported(object_name, 'LIST') and pageinate:
 
-        if page_no:
+        if page_no is not None:
             response = client.list(object_name, pageinate=pageinate, page_size=page_size, page_no=page_no, **kwargs).json()
             records, total= _get_records(response)
             return records
@@ -60,5 +60,10 @@ def list_record(client: HaloClient, object_name: type[any], pageinate: bool = Tr
                 page += 1
             return records
     else:
-        return client.list(object_name, **kwargs).json()
+        payload = client.list(object_name, **kwargs).json()
+        # Halo is inconsistent here: usually a bare array, occasionally a single
+        # dict (one record, not a wrapped list). list_record() always returns a list.
+        if payload is None:
+            return []
+        return payload if isinstance(payload, list) else [payload]
 
