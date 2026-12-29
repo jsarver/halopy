@@ -1,3 +1,4 @@
+from halopy.api.core import list_record
 from halopy.api.paths import  Agent, Team, Roles, Toplevel
 from halopy.api.models import UnameSection
 
@@ -41,13 +42,8 @@ def set_team_depts_agent_depts(client):
 
 
 def get_agentlist(client, page_size=50):
-    record_count = client.list(Agent, showall=True, pageinate=True, page_size=100, page_no=1).json()['record_count']
-    pages = (round(record_count / page_size) + 1)
-    agent_list = []
-    for page in range(1, pages):
-        agent_list.extend(
-            client.list(Agent, showall=True, pageinate=True, page_size=page_size, page_no=page).json()['results'])
-    return agent_list
+    """Return every agent, fetching page_size at a time."""
+    return list_record(client, Agent, showall=True, page_size=page_size)
 
 
 def get_role(client, role_id, includedetails=True, **kwargs):
