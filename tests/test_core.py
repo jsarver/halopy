@@ -1,5 +1,9 @@
 from types import SimpleNamespace
 
+import pytest
+
+import halopy.api.paths as paths
+from halopy.api.overrides import EXTRA_QUERY_PARAMS, RECORD_KEYS
 from halopy.api.core import _get_records, list_record
 
 PAGINATING_RESOURCE = SimpleNamespace(
@@ -133,3 +137,66 @@ def test_non_paginating_none_body_returns_empty_list():
     result = list_record(client, NON_PAGINATING_RESOURCE)
 
     assert result == []
+
+
+# ---------------------------------------------------------------- wrapped responses
+
+RECORDS = [{"id": 1}, {"id": 2}]
+
+
+def test_declared_key_wins_over_other_lists():
+    body = {"record_count": 2, "columns": [{"name": "x"}], "tickets": RECORDS}
+
+    assert list_record(FakeUnpaginatedClient(body), paths.Tickets, pageinate=False) == RECORDS
+    assert list_record(FakeUnpaginatedClient(body), paths.Tickets, page_no=1) == RECORDS
+
+
+def test_declared_key_unwraps_without_record_count():
+    assert list_record(FakeUnpaginatedClient({"actions": RECORDS}), paths.Actions, ticket_id=1) == RECORDS
+
+
+def test_declared_key_null_is_empty():
+    body = {"record_count": 0, "tickets": None, "columns": [{"name": "x"}]}
+    assert list_record(FakeUnpaginatedClient(body), paths.Tickets, pageinate=False) == []
+
+
+def test_declared_key_missing_raises():
+    body = {"record_count": 2, "something_else": RECORDS}
+    with pytest.raises(ValueError, match="tickets"):
+        list_record(FakeUnpaginatedClient(body), paths.Tickets, pageinate=False)
+
+
+def test_undeclared_wrapper_with_one_list_is_unwrapped():
+    body = {"record_count": 2, "results": RECORDS}
+    assert list_record(FakeUnpaginatedClient(body), NON_PAGINATING_RESOURCE) == RECORDS
+
+
+def test_undeclared_wrapper_with_several_lists_raises_unless_told():
+    client = FakeUnpaginatedClient({"record_count": 2, "columns": [], "things": RECORDS})
+
+    with pytest.raises(ValueError, match="columns.*things"):
+        list_record(client, NON_PAGINATING_RESOURCE)
+    assert list_record(client, NON_PAGINATING_RESOURCE, records_key="things") == RECORDS
+
+
+def test_singleton_containing_a_list_is_still_one_record():
+    record = {"id": 1, "allowed_ips": ["10.0.0.1"]}
+    assert list_record(FakeUnpaginatedClient(record), NON_PAGINATING_RESOURCE) == [record]
+
+
+def test_shortfall_is_logged_unless_count_was_requested(caplog):
+    client = FakeUnpaginatedClient({"record_count": 9, "tickets": RECORDS})
+
+    list_record(client, paths.Tickets, pageinate=False, count=2)
+    assert caplog.records == []
+    list_record(client, paths.Tickets, pageinate=False)
+    assert "2 of 9" in caplog.text
+
+
+# ---------------------------------------------------------------- overrides
+
+def test_overrides_name_real_endpoints_and_are_applied():
+    for name in RECORD_KEYS:
+        assert hasattr(getattr(paths, name), "LIST")
+    for (name, endpoint), params in EXTRA_QUERY_PARAMS.items():
+        assert set(params) <= set(getattr(getattr(paths, name), endpoint).query_params)

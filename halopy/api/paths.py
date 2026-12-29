@@ -1212,7 +1212,7 @@ class Field:
                       query_params=["kind"], )
     GET = Endpoint(path="/Field/{id}", method="GET", summary="Get one Field",
                    description="Use this to return a single instance of Field. Requires authentication.",
-                   path_params=["id"], query_params=["includedetails", "kind", "getlookupvalues"], )
+                   path_params=["id"], query_params=["includedetails", "kind"], )
     LIST = Endpoint(path="/Field", method="GET", summary="List of Field",
                     description="Use this to return multiple Field. Requires authentication.",
                     query_params=["kind", "type_id"], )
@@ -1235,8 +1235,7 @@ class Fieldinfo:
     GET = Endpoint(path="/FieldInfo/{id}", method="GET", summary="Get one FieldInfo",
                    description="Use this to return a single instance of FieldInfo. Requires authentication.",
                    path_params=["id"],
-                   query_params=["entityid", "getlookupvalues", "includedetails", "livecustomfields", "siteid",
-                                 "clientid", "userid"], response_model="FieldInfo", )
+                   query_params=["entityid", "getlookupvalues", "includedetails", "livecustomfields", "userid"], response_model="FieldInfo", )
     LIST = Endpoint(path="/FieldInfo", method="GET", summary="List of FieldInfo",
                     description="Use this to return multiple FieldInfo. Requires authentication.",
                     query_params=["access_control_level", "domain", "excluderanges", "excludetables",
